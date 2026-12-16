@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 — Launch Reel</title>
+<style>
+:root{
+  --ink:#14141A; --muted:#6B6B76; --line:#E7E4DE; --bg:#F7F6F3; --card:#FFFFFF;
+  --accent:#E8322E; --accent-dark:#C92723; --soft:#F1EFEA; --ok:#1B8A4B;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei","Segoe UI",Arial,sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.55;
+  display:flex;align-items:center;justify-content:center;padding:24px;
+  background-image:radial-gradient(circle at 12% 10%,rgba(232,50,46,.07),transparent 42%),radial-gradient(circle at 88% 90%,rgba(20,20,26,.05),transparent 46%);
+}
+.shell{width:100%;max-width:440px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19px;letter-spacing:-.01em;margin-bottom:22px;justify-content:center}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.logo svg{width:16px;height:16px;fill:#fff}
+.panel{
+  background:var(--card);border:1px solid var(--line);border-radius:22px;padding:34px 32px 30px;
+  box-shadow:0 1px 0 rgba(20,20,26,.03),0 24px 60px -30px rgba(20,20,26,.18);
+}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.08em;color:var(--accent);display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.eyebrow i{width:26px;height:2px;background:currentColor;display:block}
+h1{font-size:30px;line-height:1.25;letter-spacing:-.01em;font-weight:800;margin-bottom:8px}
+.lede{font-size:14.5px;color:var(--muted);margin-bottom:24px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:7px}
+.field .box{
+  display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:#FBFAF8;border-radius:14px;padding:0 16px;
+  transition:border-color .15s ease,box-shadow .15s ease,background .15s ease;
+}
+.field .box:focus-within{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(232,50,46,.12)}
+.field .box svg{width:17px;height:17px;stroke:var(--muted);fill:none;stroke-width:1.8;flex:none}
+.field input{
+  flex:1;border:0;outline:0;font:inherit;font-size:15.5px;padding:14px 0;background:transparent;color:var(--ink);min-width:0;
+}
+.field input::placeholder{color:#A5A29B}
+.error{
+  margin:0 0 16px;background:#FDF1F0;border:1px solid #F6D3D0;color:#A0211D;border-radius:12px;
+  padding:11px 14px;font-size:13.5px;display:none;
+}
+.error.show{display:block}
+.btn{
+  width:100%;border:0;cursor:pointer;font:inherit;font-weight:700;border-radius:14px;padding:15px 20px;font-size:16px;
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--accent);color:#fff;
+  transition:transform .12s ease,background .15s ease;
+}
+.btn:hover{background:var(--accent-dark)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.6;cursor:not-allowed}
+.foot{margin-top:22px;padding-top:18px;border-top:1px solid var(--soft);font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.meta{text-align:center;margin-top:18px;font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="brand">
+    <span class="logo"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+    Launch Reel
+  </div>
+
+  <div class="panel">
+    <div class="eyebrow"><i></i>账号登录</div>
+    <h1>欢迎回来</h1>
+    <p class="lede">登录后即可输入网址，生成宣传视频、海报与文案。</p>
+
+    <div id="error" class="error"></div>
+
+    <form id="form" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="user">账号</label>
+        <div class="box">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+          <input id="user" name="username" type="text" placeholder="请输入账号" autocomplete="username" spellcheck="false" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="pass">密码</label>
+        <div class="box">
+          <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          <input id="pass" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" required>
+        </div>
+      </div>
+      <button id="go" class="btn" type="submit">登录 →</button>
+    </form>
+
+    <div class="foot">
+      <span>1080p · 24s · H.264 + 配乐</span>
+      <span>仅限测试账号，未开放注册</span>
+    </div>
+  </div>
+
+  <div class="meta">全流程在服务端完成 · 无需注册</div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function showError(msg) {
+  const el = $('error');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('error').classList.remove('show');
+  const username = $('user').value.trim();
+  const password = $('pass').value;
+  if (!username || !password) { showError('请输入账号和密码。'); return; }
+  $('go').disabled = true;
+  $('go').textContent = '登录中…';
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '登录失败，请重试。');
+    const next = new URLSearchParams(location.search).get('next');
+    location.href = (next && next.startsWith('/') && !next.startsWith('//')) ? next : '/';
+  } catch (err) {
+    showError(String(err.message || err));
+    $('go').disabled = false;
+    $('go').textContent = '登录 →';
+  }
+});
+</script>
+</body>
+</html>

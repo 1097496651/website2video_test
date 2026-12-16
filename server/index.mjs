@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
@@ -23,10 +24,112 @@ const LOWMEM = process.env.LOWMEM === '1';
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
-app.use(express.static(PUBLIC_DIR, { maxAge: '1h' }));
 
 const ALLOWED_FILES = new Set(['video.mp4', 'poster.png', 'caption.txt', 'brief.md', 'hero.jpg']);
 const ID_RE = /^[a-f0-9]{12}$/;
+
+/* ---------------- 登录与会话（固定账号，不开放注册） ---------------- */
+const APP_USER = process.env.APP_USER || '1097496651';
+const APP_PASS = process.env.APP_PASS || 'admin123456';
+const SESSION_TTL_MS = 12 * 3600 * 1000;
+const sessions = new Map();   // token -> 过期时间戳
+const loginFails = new Map(); // ip -> { count, reset }
+
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) {
+      try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* ignore */ }
+    }
+  }
+  return out;
+}
+
+function sessionOf(req) {
+  const token = parseCookies(req).sid;
+  if (!token) return null;
+  const exp = sessions.get(token);
+  if (!exp) return null;
+  if (Date.now() > exp) { sessions.delete(token); return null; }
+  return token;
+}
+
+function safeEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+function loginBlocked(ip) {
+  const rec = loginFails.get(ip);
+  if (!rec || Date.now() > rec.reset) return false;
+  return rec.count >= 10;
+}
+function noteLoginFail(ip) {
+  const now = Date.now();
+  const rec = loginFails.get(ip);
+  if (!rec || now > rec.reset) loginFails.set(ip, { count: 1, reset: now + 10 * 60_000 });
+  else rec.count++;
+}
+
+function isHttps(req) {
+  return req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+}
+function setSessionCookie(req, res, token) {
+  const parts = [`sid=${token}`, 'HttpOnly', 'Path=/', `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`, 'SameSite=Lax'];
+  if (isHttps(req)) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+function clearSessionCookie(req, res) {
+  const parts = ['sid=', 'HttpOnly', 'Path=/', 'Max-Age=0', 'SameSite=Lax'];
+  if (isHttps(req)) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+// 登录接口（公开）
+app.post('/api/login', (req, res) => {
+  const ip = clientIp(req);
+  if (loginBlocked(ip)) return res.status(429).json({ error: '尝试次数过多，请 10 分钟后再试。' });
+  const { username, password } = req.body || {};
+  if (!safeEqual(username || '', APP_USER) || !safeEqual(password || '', APP_PASS)) {
+    noteLoginFail(ip);
+    return res.status(401).json({ error: '账号或密码不正确。' });
+  }
+  loginFails.delete(ip);
+  const token = crypto.randomBytes(24).toString('hex');
+  sessions.set(token, Date.now() + SESSION_TTL_MS);
+  setSessionCookie(req, res, token);
+  res.json({ ok: true, user: APP_USER });
+});
+
+// 未登录拦截：/healthz 与 /api/login 公开，其余接口返回 401，页面重定向到 /login
+app.use((req, res, next) => {
+  if (req.path === '/healthz' || req.path === '/api/login') return next();
+  const token = sessionOf(req);
+  if (token) {
+    req.sessionToken = token;
+    if (req.path === '/login') return res.redirect(302, '/');
+    return next();
+  }
+  if (req.path === '/login') return next();
+  if (req.path.startsWith('/api/') || req.path.startsWith('/files/') || req.path === '/probe') {
+    return res.status(401).json({ error: '请先登录。' });
+  }
+  return res.redirect(302, '/login');
+});
+
+app.get('/login', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'login.html')));
+
+app.post('/api/logout', (req, res) => {
+  if (req.sessionToken) sessions.delete(req.sessionToken);
+  clearSessionCookie(req, res);
+  res.json({ ok: true });
+});
+
+app.get('/api/me', (_req, res) => res.json({ user: APP_USER }));
 
 function isPrivateIp(ip) {
   if (net.isIPv4(ip)) {
@@ -182,11 +285,13 @@ app.get('/files/:id/:name', (req, res) => {
   res.sendFile(file);
 });
 
+app.get('/', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+
 app.get('/j/:id', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: '接口不存在' });
-  res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
+  res.status(404).type('text/plain; charset=utf-8').send('页面不存在');
 });
 
 app.listen(PORT, () => {

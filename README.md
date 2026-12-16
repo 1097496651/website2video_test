@@ -16,7 +16,7 @@
 - 单次生成实测 **25–45 秒**（含大模型调用），远低于 10 分钟上限。
 - 视频内容来自站点本身：标题、描述、按钮文案、配色（主色/背景/按钮色）、真实首屏截图，而不是套模板换站名。
 - 没有大模型 Key 时自动降级为内置规则策划，功能不中断。
-- 无需登录，打开即用；任务进度实时可见，生成后可预览、下载。
+- 需登录后使用（固定账号，不开放注册，详见 5.4 节）；任务进度实时可见，生成后可预览、下载。
 
 ### 生成的视频长什么样
 
@@ -265,13 +265,19 @@ PORT=8081 LOWMEM=1 PW_CHANNEL=chrome npm start
 | `LOWMEM` | 未设置 | `1` 进入 512MB 低内存模式（24fps、单页、单进程 Chromium、两段式编码） |
 | `PW_CHANNEL` | 未设置 | 浏览器通道：`chrome` / `msedge`；不设则优先 Playwright Chromium，缺失时自动回退 |
 | `DATA_DIR` | `./data` | 任务与产物目录 |
+| `APP_USER` / `APP_PASS` | `1097496651` / `admin123456` | 登录账号与密码（固定账号，未开放注册） |
+| `MAX_JOBS` | `24` | 最多保留的任务目录数量，超出自动清理最旧的 |
 | `OPENROUTER_API_KEY` | 空 | 模型 API Key（变量名沿用历史命名，供应商由 `LLM_BASE_URL` 决定） |
 | `LLM_MODEL` | `anthropic/claude-sonnet-4.5` | 模型名；DeepSeek 填 `deepseek-flash`（即 DeepSeek-V4.1-Flash） |
 | `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | OpenAI 兼容接口地址 |
 
 `.env` 在启动时自动读取（仓库根目录），系统环境变量优先；`.env` 已被 git 忽略，不会提交。
 
-### 5.5 部署后验证
+### 5.5 登录说明
+
+应用已加登录保护：访问任意页面未登录会重定向到 `/login`，接口与文件下载未登录返回 `401`。默认账号 **`1097496651`**，密码 **`admin123456`**（可用环境变量 `APP_USER` / `APP_PASS` 覆盖），不提供注册入口。会话保存在服务端内存中（容器重启后需重新登录）。
+
+### 5.6 部署后验证
 
 ```bash
 curl http://localhost:8080/healthz
@@ -287,7 +293,7 @@ curl http://localhost:8080/api/jobs/<id>
 
 产物位置：`data/jobs/<任务id>/`，包含 `video.mp4`、`poster.png`、`caption.txt`、`brief.md`、`brief.json`、`site.json`、`hero.jpg`、`job.json`（含报错信息）。
 
-### 5.6 线上部署（Railway Free）
+### 5.7 线上部署（Railway Free）
 
 1. 把仓库推到 GitHub（已完成：`1097496651/website2video_test`，`main` 分支）；
 2. 登录 <https://railway.com>，`New Project → Deploy from GitHub repo`，选择该仓库（Railway 会自动识别根目录 `Dockerfile` 构建）；
@@ -297,7 +303,7 @@ curl http://localhost:8080/api/jobs/<id>
 
 注意：Railway Free 规格为 0.5GB 内存 / 1 vCPU，`Dockerfile` 已默认 `LOWMEM=1`；无持久化卷（容器重启后 `data/` 清空），空闲 5–10 分钟会休眠，首次访问有冷启动延迟。
 
-### 5.7 用 Docker 在本地运行（可选，与线上一致）
+### 5.8 用 Docker 在本地运行（可选，与线上一致）
 
 ```bash
 docker build -t website2video .
@@ -306,7 +312,7 @@ docker run --rm -p 8080:8080 \
   website2video
 ```
 
-### 5.8 常见问题排查
+### 5.9 常见问题排查
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
@@ -330,7 +336,11 @@ docker run --rm -p 8080:8080 \
 | `/api/jobs/:id` | GET | `{id,url,status,stage,progress,message,result,error,createdAt,updatedAt}`；`status` 为 `queued` / `running` / `done` / `error`；`result` 含 `video`/`poster`/`caption`/`brief` 地址、`captionText`、`plan`、`theme`、`scenes`、`source`、`llmModel`、`durationSec`、`fps`、`frames`、`elapsedSec`、`renderMs`、`encodeMs` |
 | `/api/config` | GET | `{llm, model, lowmem, maxSeconds}` |
 | `/files/:id/:name` | GET | 产物文件；`?download=1` 附件下载 |
-| `/healthz` | GET | 健康检查 |
+| `/login` | GET | 登录页（已登录访问会跳回首页） |
+| `/api/login` | POST | 登录，body `{username,password}`，成功后下发 HttpOnly 会话 Cookie（12 小时有效，同一 IP 连续失败 10 次锁 10 分钟） |
+| `/api/logout` | POST | 退出登录，清除会话 |
+| `/api/me` | GET | 当前登录账号 |
+| `/healthz` | GET | 健康检查（公开，无需登录） |
 | `/probe` | GET | 运行环境探针 |
 
 ---

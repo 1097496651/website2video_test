@@ -22,6 +22,9 @@ header.top{display:flex;align-items:center;justify-content:space-between;padding
 .logo{width:34px;height:34px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center}
 .logo svg{width:16px;height:16px;fill:#fff}
 .badge{font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);background:#fff;padding:6px 12px;border-radius:999px;letter-spacing:.02em}
+.top-right{display:flex;align-items:center;gap:10px}
+.logout{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.logout:hover{border-color:#CFCBC2;background:#FBFAF8}
 
 .hero{padding:54px 0 34px;max-width:840px}
 .eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);display:flex;align-items:center;gap:10px}
@@ -126,7 +129,10 @@ footer b{color:var(--ink);font-weight:600}
       <span class="logo"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
       Launch Reel
     </div>
-    <span class="badge">1080p · 24s · H.264 + 配乐</span>
+    <div class="top-right">
+      <span class="badge">1080p · 24s · H.264 + 配乐</span>
+      <button id="logout" class="logout" type="button" title="退出登录">退出</button>
+    </div>
   </header>
 
   <section class="hero">
@@ -211,7 +217,7 @@ footer b{color:var(--ink);font-weight:600}
 
   <footer>
     <div><b>产出文件</b> — video.mp4（1920×1080，H.264，20–30 秒，AAC 音轨）· poster.png · caption.txt</div>
-    <div>全流程在服务端完成，无需登录。</div>
+    <div>全流程在服务端完成。</div>
   </footer>
 </div>
 
@@ -308,6 +314,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
 async function poll(id) {
   try {
     const res = await fetch('/api/jobs/' + id);
+    if (res.status === 401) { location.href = '/login'; return; }
     if (!res.ok) throw new Error('任务不存在');
     const job = await res.json();
     if (job.status === 'done') {
@@ -339,6 +346,7 @@ async function start(url) {
   try {
     const res = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
     const data = await res.json();
+    if (res.status === 401) { location.href = '/login'; return; }
     if (!res.ok) throw new Error(data.error || '请求失败');
     currentId = data.id;
     history.replaceState(null, '', '/j/' + data.id);
@@ -366,6 +374,10 @@ $('go').addEventListener('click', () => {
 $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').click(); });
 document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { $('url').value = c.dataset.url; start(c.dataset.url); }));
 $('newOne').addEventListener('click', (e) => { e.preventDefault(); location.href = '/'; });
+$('logout').addEventListener('click', async () => {
+  try { await fetch('/api/logout', { method: 'POST' }); } catch { /* ignore */ }
+  location.href = '/login';
+});
 $('copyBtn').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('caption').textContent);
