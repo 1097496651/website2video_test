@@ -15,6 +15,21 @@ export function launchOptions(extraArgs = []) {
   return opts;
 }
 
+// 启动浏览器：默认用 Playwright 自带 Chromium（容器内）；本机缺少浏览器二进制时回退到系统 Chrome / Edge
+export async function launchBrowser(extraArgs = []) {
+  const base = launchOptions(extraArgs);
+  try {
+    return await chromium.launch(base);
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (process.env.PW_CHANNEL || !/Executable doesn't exist/i.test(msg)) throw e;
+    for (const channel of ['chrome', 'msedge']) {
+      try { return await chromium.launch({ ...base, channel }); } catch { /* try next */ }
+    }
+    throw e;
+  }
+}
+
 const EMPTY_PROFILE = (url) => ({
   url, title: '', description: '', keywords: '', lang: 'en', siteName: '',
   ogTitle: '', ogDesc: '', ogImage: '', themeColor: '', favicon: '',
@@ -56,7 +71,7 @@ export async function scrapeSite(url, { jobDir }) {
   const prof = EMPTY_PROFILE(url);
   let browser;
   try {
-    browser = await chromium.launch(launchOptions());
+    browser = await launchBrowser();
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       deviceScaleFactor: 1.5,

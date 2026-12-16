@@ -27,7 +27,7 @@ async function pump() {
     await runJob(id);
   } catch (e) {
     const job = getJob(id);
-    if (job) updateJob(job, { status: 'error', stage: 'error', error: String(e && e.message || e).slice(0, 400), message: 'Generation failed' });
+    if (job) updateJob(job, { status: 'error', stage: 'error', error: String(e && e.message || e).slice(0, 400), message: '生成失败' });
   } finally {
     busy = false;
     pump();
@@ -52,16 +52,16 @@ export async function runJob(id) {
   const jobDir = path.join(JOBS_DIR, id);
   fs.mkdirSync(jobDir, { recursive: true });
   const t0 = Date.now();
-  updateJob(job, { status: 'running', stage: 'scrape', progress: 0.04, message: 'Reading the site…', error: null });
+  updateJob(job, { status: 'running', stage: 'scrape', progress: 0.04, message: '正在读取网站…', error: null });
 
   const profile = await scrapeSite(job.url, { jobDir });
   ensureHero(jobDir);
-  updateJob(job, { stage: 'brief', progress: 0.16, message: 'Writing the campaign plan…' });
+  updateJob(job, { stage: 'brief', progress: 0.16, message: '正在撰写宣传方案…' });
 
   const shotUrl = pathToFileURL(path.join(jobDir, 'hero.jpg')).href;
   const brief = await buildBrief(profile, { jobDir, shotUrl });
 
-  updateJob(job, { stage: 'render', progress: 0.34, message: 'Rendering frames…' });
+  updateJob(job, { stage: 'render', progress: 0.34, message: '正在渲染画面…' });
   const res = await renderVideo({
     brief, jobDir, outDir: jobDir,
     onProgress: (p, msg) => updateJob(job, { progress: 0.34 + 0.6 * p, message: msg }),
@@ -72,7 +72,7 @@ export async function runJob(id) {
 
   const elapsedSec = Math.round((Date.now() - t0) / 1000);
   updateJob(job, {
-    status: 'done', stage: 'done', progress: 1, message: `Done in ${elapsedSec}s`,
+    status: 'done', stage: 'done', progress: 1, message: `已完成，用时 ${elapsedSec} 秒`,
     result: {
       video: `/files/${id}/video.mp4`,
       poster: `/files/${id}/poster.png`,

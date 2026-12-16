@@ -12,6 +12,9 @@ import { createJob, getJob, JOBS_DIR } from './jobs.mjs';
 import { enqueue, queueSize } from './pipeline/run.mjs';
 import { launchOptions } from './pipeline/scrape.mjs';
 
+// 本地开发：自动加载仓库根目录的 .env（Node 22+ 内置）
+try { process.loadEnvFile(new URL('../.env', import.meta.url)); } catch { /* 无 .env 或已由平台注入环境变量 */ }
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, '..', 'public');
 const PORT = process.env.PORT || 8080;
@@ -45,20 +48,20 @@ function isPrivateIp(ip) {
 
 async function normalizeAndCheck(input) {
   let s = String(input || '').trim();
-  if (!s) throw new Error('Please enter a website URL.');
-  if (s.length > 500) throw new Error('URL is too long.');
+  if (!s) throw new Error('请先输入一个网站地址。');
+  if (s.length > 500) throw new Error('网址太长了。');
   if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
   let u;
-  try { u = new URL(s); } catch { throw new Error('That does not look like a valid URL.'); }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('Only http/https URLs are supported.');
+  try { u = new URL(s); } catch { throw new Error('这看起来不是一个有效的网址。'); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('仅支持 http/https 协议的网址。');
   const host = u.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.localhost')) throw new Error('This host is not allowed.');
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.localhost')) throw new Error('该域名不被允许访问。');
   if (net.isIP(host)) {
-    if (isPrivateIp(host)) throw new Error('This host is not allowed.');
+    if (isPrivateIp(host)) throw new Error('该域名不被允许访问。');
   } else {
     const addrs = await dns.lookup(host, { all: true }).catch(() => []);
-    if (!addrs.length) throw new Error('Could not resolve this host.');
-    if (addrs.some((a) => isPrivateIp(a.address))) throw new Error('This host is not allowed.');
+    if (!addrs.length) throw new Error('无法解析该域名。');
+    if (addrs.some((a) => isPrivateIp(a.address))) throw new Error('该域名不被允许访问。');
   }
   u.hash = '';
   return u.href;
@@ -127,7 +130,7 @@ app.get('/api/config', (_req, res) => {
 
 app.post('/api/jobs', async (req, res) => {
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-  if (rateLimited(ip)) return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+  if (rateLimited(ip)) return res.status(429).json({ error: '请求过于频繁，请稍后再试。' });
   let url;
   try {
     url = await normalizeAndCheck(req.body && req.body.url);
@@ -141,9 +144,9 @@ app.post('/api/jobs', async (req, res) => {
 
 app.get('/api/jobs/:id', (req, res) => {
   const { id } = req.params;
-  if (!ID_RE.test(id)) return res.status(400).json({ error: 'Bad job id' });
+  if (!ID_RE.test(id)) return res.status(400).json({ error: '任务 ID 不合法' });
   const job = getJob(id);
-  if (!job) return res.status(404).json({ error: 'Job not found' });
+  if (!job) return res.status(404).json({ error: '任务不存在' });
   const { id: jid, url, status, stage, progress, message, result, error, createdAt, updatedAt } = job;
   res.json({ id: jid, url, status, stage, progress, message, result, error, createdAt, updatedAt });
 });
@@ -162,7 +165,7 @@ app.get('/files/:id/:name', (req, res) => {
 app.get('/j/:id', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 
 app.use((req, res) => {
-  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: '接口不存在' });
   res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 

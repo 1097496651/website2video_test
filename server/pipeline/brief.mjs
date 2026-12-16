@@ -247,10 +247,12 @@ async function callLLM(profile, host) {
   const key = process.env.OPENROUTER_API_KEY;
   const model = process.env.LLM_MODEL || 'anthropic/claude-sonnet-4.5';
   if (!key) throw new Error('no OPENROUTER_API_KEY');
+  const rawBase = (process.env.LLM_BASE_URL || 'https://openrouter.ai/api/v1').trim().replace(/\/+$/, '');
+  const endpoint = /\/chat\/completions$/.test(rawBase) ? rawBase : `${rawBase}/chat/completions`;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 60000);
   try {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const res = await fetch(endpoint, {
       method: 'POST', signal: ctl.signal,
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-Title': 'website2video' },
       body: JSON.stringify({

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import ffmpegPath from 'ffmpeg-static';
-import { launchOptions } from './scrape.mjs';
+import { launchBrowser } from './scrape.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PLAYER = pathToFileURL(path.join(HERE, 'player.html')).href;
@@ -23,7 +23,7 @@ export async function renderVideo({ brief, jobDir, outDir, onProgress = () => {}
   fs.rmSync(framesDir, { recursive: true, force: true });
   fs.mkdirSync(framesDir, { recursive: true });
 
-  const browser = await chromium.launch(launchOptions());
+  const browser = await launchBrowser();
   const t0 = Date.now();
   try {
     async function openPage(query = '') {
@@ -50,10 +50,10 @@ export async function renderVideo({ brief, jobDir, outDir, onProgress = () => {}
         const file = path.join(framesDir, `f_${String(i).padStart(5, '0')}.jpg`);
         await page.screenshot({ path: file, type: 'jpeg', quality: lowmem ? 90 : 93 });
         done++;
-        if (done % 24 === 0 || done === totalFrames) onProgress(0.4 + 0.45 * (done / totalFrames), `Rendering frames ${done}/${totalFrames}`);
+        if (done % 24 === 0 || done === totalFrames) onProgress(0.4 + 0.45 * (done / totalFrames), `正在渲染画面 ${done}/${totalFrames}`);
       }
     }));
-    onProgress(0.86, 'Rendering poster');
+    onProgress(0.86, '正在生成海报');
     for (const p of pages) await p.context().close();
 
     // 2) 封面
@@ -64,7 +64,7 @@ export async function renderVideo({ brief, jobDir, outDir, onProgress = () => {}
     await browser.close().catch(() => {});
   }
   const renderMs = Date.now() - t0;
-  onProgress(0.9, 'Encoding video');
+  onProgress(0.9, '正在编码视频');
 
   // 3) 编码
   const music = path.join(process.cwd(), 'assets', 'music', `${brief.theme.music}.wav`);
@@ -105,6 +105,6 @@ export async function renderVideo({ brief, jobDir, outDir, onProgress = () => {}
   }
   const encodeMs = Date.now() - t1;
   fs.rmSync(framesDir, { recursive: true, force: true });
-  onProgress(1, 'Done');
+  onProgress(1, '渲染完成');
   return { totalSec, fps, frames: totalFrames, renderMs, encodeMs };
 }
