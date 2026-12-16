@@ -3,9 +3,9 @@ FROM mcr.microsoft.com/playwright:v1.66.0-noble
 WORKDIR /app
 # LOWMEM=1：Railway Free 512MB 模式（单 page / 24fps / --single-process / 两段式编码）
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data LOWMEM=1 \
-    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 NODE_OPTIONS=--max-old-space-size=384
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 EXPOSE 8080
-CMD ["node", "server/index.mjs"]
+CMD ["node", "--max-old-space-size=384", "server/index.mjs"]
