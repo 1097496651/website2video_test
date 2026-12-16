@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+:root{
+  --sans:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+  --num:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --red:#E8322E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#111}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden}
+.scene{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;display:none}
+.wipe{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:80;will-change:transform}
+.mask{overflow:hidden;display:block}
+.mask>span{display:inline-block;will-change:transform}
+.eyebrow{display:flex;align-items:center;gap:16px;font-size:26px;font-weight:700;letter-spacing:.14em;color:#E8322E}
+.eyebrow i{display:block;width:46px;height:4px;background:currentColor;border-radius:2px;flex:none}
+.eyebrow.light{color:rgba(255,255,255,.88)}
+.eyebrow.dark{color:#FF5A54}
+
+/* ---------- hook ---------- */
+.hook-num{position:absolute;right:-70px;bottom:-230px;font-family:var(--num);font-size:700px;font-weight:900;line-height:.8;letter-spacing:-.05em;color:rgba(255,255,255,.10);white-space:nowrap}
+.hook-ring{position:absolute;right:110px;top:-190px;width:860px;height:860px;border:2px solid rgba(255,255,255,.16);border-radius:50%}
+.hook-ring2{position:absolute;right:300px;top:0;width:480px;height:480px;border:2px solid rgba(255,255,255,.12);border-radius:50%}
+.hook-blob{position:absolute;left:-320px;bottom:-460px;width:900px;height:900px;border-radius:50%;background:#D92A26}
+.hook-content{position:absolute;left:120px;top:236px;z-index:2}
+.hook-title{font-size:178px;line-height:1.08;font-weight:800;letter-spacing:.01em;color:#fff;margin-top:42px}
+.hook-sub{font-size:44px;line-height:1.5;color:rgba(255,255,255,.88);margin-top:46px}
+.hook-card{position:absolute;right:120px;bottom:112px;z-index:3;background:#fff;color:#E8322E;font-family:var(--num);font-weight:700;font-size:36px;padding:24px 44px;border-radius:999px;display:flex;align-items:center;gap:16px;box-shadow:0 24px 70px rgba(120,10,8,.28);letter-spacing:.02em}
+.hook-card .dot{width:14px;height:14px;border-radius:50%;background:#E8322E}
+
+/* ---------- statement ---------- */
+.stmt-wrap{position:absolute;left:120px;top:252px;z-index:2}
+.stmt-title{font-size:138px;line-height:1.2;font-weight:800;letter-spacing:.005em;color:#16161A;margin-top:40px}
+.stmt-title .hl{color:#E8322E}
+.stmt-rule{width:180px;height:10px;background:#E8322E;border-radius:5px;margin:52px 0 46px;transform-origin:left center}
+.stmt-sub{font-size:44px;line-height:1.66;color:#6F6F7A;max-width:1280px}
+.stmt-mark{position:absolute;right:120px;top:112px;font-family:var(--num);font-size:26px;letter-spacing:.3em;color:#C6BFBA;font-weight:600}
+.stmt-ring{position:absolute;right:-220px;bottom:-280px;width:780px;height:780px;border:2px solid #F4DCD8;border-radius:50%}
+.stmt-dot{position:absolute;left:120px;bottom:96px;font-size:26px;letter-spacing:.16em;color:#B9B2AD}
+
+/* ---------- screenshot ---------- */
+.sc-head{position:absolute;left:120px;top:68px;z-index:3}
+.sc-title{font-size:66px;font-weight:800;color:#16161A;margin-top:20px;letter-spacing:.01em}
+.browser{position:absolute;left:120px;top:232px;width:1680px;height:772px;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 40px 110px rgba(30,20,15,.16),0 0 0 1px rgba(0,0,0,.05)}
+.browser-bar{height:52px;background:#F7F5F4;border-bottom:1px solid #EDE8E6;display:flex;align-items:center;padding:0 24px;gap:10px}
+.bdot{width:14px;height:14px;border-radius:50%;flex:none}
+.bdot.r{background:#FF5F57}.bdot.y{background:#FEBC2E}.bdot.g{background:#28C840}
+.browser-url{margin:0 auto;transform:translateX(-26px);background:#fff;border:1px solid #E9E4E1;border-radius:999px;height:34px;padding:0 26px;display:flex;align-items:center;font-family:var(--num);font-size:20px;color:#7A7672;min-width:420px;justify-content:center}
+.shot{position:relative;width:1680px;height:720px;overflow:hidden;background:#fff}
+.shot img{position:absolute;left:0;top:0;width:1680px;height:auto;display:block;transform-origin:0 0;will-change:transform}
+.callout{position:absolute;z-index:4;background:#fff;border:1px solid #F1E6E3;border-radius:18px;padding:20px 30px;box-shadow:0 22px 60px rgba(40,20,15,.16);font-size:26px;color:#4A4A52;white-space:nowrap;line-height:1.35}
+.callout b{display:block;font-size:32px;font-weight:800;color:#E8322E;margin-bottom:2px}
+
+/* ---------- features ---------- */
+.feat-title{position:absolute;left:120px;top:150px;font-size:80px;font-weight:800;color:#16161A;letter-spacing:.01em}
+.feat-eyebrow{position:absolute;left:120px;top:96px}
+.cards{position:absolute;left:120px;top:356px;width:1680px;display:flex;gap:30px}
+.card{width:540px;height:460px;border-radius:30px;background:#FFF8F6;border:1px solid #F5E3DF;padding:46px 44px;position:relative}
+.card-top{display:flex;align-items:center;justify-content:space-between}
+.card-ico{width:88px;height:88px;border-radius:24px;background:#fff;display:flex;align-items:center;justify-content:center;color:#E8322E;box-shadow:0 10px 26px rgba(200,60,50,.10)}
+.card-ico svg{width:46px;height:46px}
+.card-idx{font-family:var(--num);font-size:28px;font-weight:700;color:#E9C9C4;letter-spacing:.08em}
+.card-t{font-size:52px;font-weight:800;color:#16161A;margin-top:48px;letter-spacing:.01em}
+.card-d{font-size:29px;line-height:1.62;color:#6F6F7A;margin-top:18px}
+.feat-foot{position:absolute;left:120px;bottom:86px;font-size:26px;letter-spacing:.26em;color:#B8B0AB}
+.feat-line{position:absolute;right:120px;bottom:96px;width:560px;height:1px;background:#EFE3DF}
+
+/* ---------- stats ---------- */
+.stats-title{position:absolute;left:120px;top:152px;font-size:80px;font-weight:800;color:#fff;letter-spacing:.01em}
+.stats-note{position:absolute;right:120px;top:112px;font-family:var(--num);font-size:26px;letter-spacing:.26em;color:#5E5E6A}
+.stats-row{position:absolute;left:120px;top:430px;width:1680px;display:flex;align-items:stretch}
+.stat{flex:1;padding:0 8px}
+.stat-v{font-family:var(--num);font-size:188px;font-weight:800;line-height:1;color:#fff;letter-spacing:-.02em;display:flex;align-items:baseline;gap:14px}
+.stat-v .unit{font-family:var(--sans);font-size:62px;font-weight:700;color:#FF5A54;letter-spacing:0}
+.stat-l{font-size:32px;color:#9C9CA8;margin-top:28px;letter-spacing:.04em}
+.stat-div{width:1px;background:#2B2B33;margin:28px 26px}
+.stats-blob{position:absolute;left:-300px;bottom:-420px;width:860px;height:860px;border-radius:50%;background:#1F1F27}
+.stats-line{position:absolute;left:120px;top:360px;width:1680px;height:1px;background:#26262E}
+
+/* ---------- cta ---------- */
+.cta-inner{position:absolute;left:0;top:0;width:1920px;height:1080px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:2}
+.cta-logo{display:flex;align-items:baseline;gap:18px;color:#fff}
+.cta-logo .n{font-family:var(--num);font-size:100px;font-weight:900;letter-spacing:-.02em;line-height:1}
+.cta-logo .b{font-size:36px;font-weight:700;letter-spacing:.28em;opacity:.92}
+.cta-title{font-size:96px;font-weight:800;color:#fff;margin-top:38px;line-height:1.15;letter-spacing:.01em}
+.cta-sub{font-size:38px;color:rgba(255,255,255,.86);margin-top:26px}
+.cta-pill{margin-top:60px;background:#fff;color:#E8322E;font-family:var(--num);font-size:64px;font-weight:800;padding:26px 74px;border-radius:999px;box-shadow:0 30px 80px rgba(120,10,8,.32);letter-spacing:.01em}
+.cta-foot{margin-top:36px;font-size:28px;color:rgba(255,255,255,.74);letter-spacing:.1em}
+.cta-ring{position:absolute;border:2px solid rgba(255,255,255,.14);border-radius:50%}
+.cta-blob{position:absolute;right:-300px;top:-380px;width:900px;height:900px;border-radius:50%;background:#D92A26}
+
+/* ---------- poster ---------- */
+.p-num{position:absolute;right:-90px;bottom:-260px;font-family:var(--num);font-size:760px;font-weight:900;line-height:.8;letter-spacing:-.05em;color:rgba(255,255,255,.10)}
+.p-ring{position:absolute;left:-240px;top:-280px;width:820px;height:820px;border:2px solid rgba(255,255,255,.16);border-radius:50%}
+.p-left{position:absolute;left:120px;top:176px;width:800px;color:#fff;z-index:2}
+.p-logo{display:flex;align-items:baseline;gap:16px}
+.p-logo .n{font-family:var(--num);font-size:88px;font-weight:900;letter-spacing:-.02em;line-height:1}
+.p-logo .b{font-size:34px;font-weight:700;letter-spacing:.26em;opacity:.94}
+.p-title{font-size:140px;font-weight:800;line-height:1.14;margin-top:88px;letter-spacing:.01em}
+.p-sub{font-size:40px;color:rgba(255,255,255,.88);margin-top:42px}
+.p-url{display:inline-block;margin-top:70px;background:#fff;color:#E8322E;font-family:var(--num);font-size:52px;font-weight:800;padding:20px 54px;border-radius:999px;box-shadow:0 24px 60px rgba(120,10,8,.28)}
+.p-card{position:absolute;left:900px;top:168px;width:940px;z-index:3}
+.p-back{position:absolute;left:26px;top:26px;width:940px;height:640px;border-radius:26px;background:#C92723}
+.p-front{position:relative;width:940px;height:640px;border-radius:26px;overflow:hidden;background:#fff;box-shadow:0 40px 100px rgba(100,8,6,.35)}
+.p-bar{height:54px;background:#F7F5F4;border-bottom:1px solid #EDE8E6;display:flex;align-items:center;padding:0 22px;gap:10px}
+.p-shot{width:940px;height:586px;overflow:hidden}
+.p-shot img{width:940px;height:586px;object-fit:cover;object-position:center top;display:block}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const B = window.__BRIEF__;
+const T = B.theme;
+const POSTER = new URLSearchParams(location.search).get('poster') === '1';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const easeOutExpo = x => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+const easeOutBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const easeInOut = x => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+const stage = document.getElementById('stage');
+
+const ICONS = {
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>',
+  devices: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4" width="13" height="9.5" rx="2"/><path d="M5 17.5h6"/><path d="M8 13.5v4"/><rect x="15.5" y="8" width="7" height="12.5" rx="2"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>'
+};
+
+function wipe(color) {
+  return '<div class="wipe" style="background:' + color + '"></div>';
+}
+function maskLine(text, delay, cls) {
+  return '<div class="mask"><span data-anim="mask" data-delay="' + delay + '" data-dur="0.85">' + (cls ? '<span class="' + cls + '">' + text + '</span>' : text) + '</span></div>';
+}
+
+/* ============ templates ============ */
+
+function tplTitle(sc) {
+  const html = wipe(T.accent) + `
+    <div class="hook-blob"></div>
+    <div class="hook-ring"></div>
+    <div class="hook-ring2"></div>
+    <div class="hook-num">163</div>
+    <div class="hook-content">
+      <div class="eyebrow light" data-anim="fade" data-delay="0.12"><i></i>${sc.eyebrow}</div>
+      <h1 class="hook-title">${sc.headline.map((l, i) => maskLine(l, 0.18 + i * 0.13)).join('')}</h1>
+      <div class="hook-sub" data-anim="up" data-delay="0.58">${sc.sub}</div>
+    </div>
+    <div class="hook-card" data-anim="up" data-delay="0.72"><span class="dot"></span>${sc.url}</div>`;
+  return {
+    html,
+    update(lt, el) {
+      const num = el.querySelector('.hook-num');
+      const p = easeOutExpo(clamp(lt / 1.4, 0, 1));
+      num.style.transform = 'translateX(' + ((1 - p) * 90) + 'px)';
+      const card = el.querySelector('.hook-card .dot');
+      card.style.opacity = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(lt * 3.2));
+    }
+  };
+}
+
+function tplStatement(sc) {
+  const lines = sc.headline.map((l, i) => {
+    const hl = i === sc.highlightLine;
+    return maskLine(hl ? '<span class="hl">' + l + '</span>' : l, 0.16 + i * 0.14);
+  }).join('');
+  const html = wipe(T.bg) + `
+    <div class="stmt-ring"></div>
+    <div class="stmt-mark" data-anim="fade" data-delay="0.4">${sc.mark}</div>
+    <div class="stmt-wrap">
+      <div class="eyebrow" data-anim="fade" data-delay="0.1"><i></i>${sc.eyebrow}</div>
+      <h2 class="stmt-title">${lines}</h2>
+      <div class="stmt-rule" data-anim="rule" data-delay="0.5" data-dur="0.7"></div>
+      <p class="stmt-sub" data-anim="up" data-delay="0.62">${sc.sub}</p>
+    </div>
+    <div class="stmt-dot" data-anim="fade" data-delay="0.8">${B.site.name} · ${B.site.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</div>`;
+  return { html };
+}
+
+function tplScreenshot(sc) {
+  const callouts = sc.callouts.map((c, i) =>
+    `<div class="callout" style="left:${c.x}px;top:${c.y}px" data-anim="pop" data-delay="${c.delay}"><b>${c.title}</b>${c.text}</div>`
+  ).join('');
+  const html = wipe(T.soft) + `
+    <div class="sc-head">
+      <div class="eyebrow" data-anim="fade" data-delay="0.1"><i></i>${sc.eyebrow}</div>
+      <h2 class="sc-title" data-anim="up" data-delay="0.16">${sc.headline}</h2>
+    </div>
+    <div class="browser" data-anim="scale" data-delay="0.24" data-dur="0.9">
+      <div class="browser-bar">
+        <span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span>
+        <div class="browser-url">${sc.url}</div>
+      </div>
+      <div class="shot"><img src="${sc.shot}" alt=""></div>
+    </div>
+    ${callouts}`;
+  return {
+    html,
+    update(lt, el) {
+      const img = el.querySelector('.shot img');
+      const p = easeInOut(clamp(lt / sc.duration, 0, 1));
+      img.style.transform = 'scale(' + (1.0 + 0.06 * p).toFixed(4) + ')';
+    }
+  };
+}
+
+function tplFeatures(sc) {
+  const cards = sc.items.map((it, i) => `
+    <div class="card" data-anim="up" data-delay="${0.28 + i * 0.13}" data-dur="0.7">
+      <div class="card-top">
+        <div class="card-ico">${ICONS[it.icon] || ICONS.send}</div>
+        <div class="card-idx">0${i + 1}</div>
+      </div>
+      <div class="card-t">${it.title}</div>
+      <div class="card-d">${it.desc}</div>
+    </div>`).join('');
+  const html = wipe('#FFFFFF') + `
+    <div class="eyebrow feat-eyebrow" data-anim="fade" data-delay="0.1"><i></i>${sc.eyebrow}</div>
+    <h2 class="feat-title" data-anim="up" data-delay="0.16">${sc.headline}</h2>
+    <div class="cards">${cards}</div>
+    <div class="feat-foot" data-anim="fade" data-delay="0.95">${sc.foot}</div>
+    <div class="feat-line" data-anim="rule" data-delay="0.95" data-dur="0.8"></div>`;
+  return { html };
+}
+
+function tplStats(sc) {
+  const items = sc.items.map((it, i) => `
+    ${i > 0 ? '<div class="stat-div"></div>' : ''}
+    <div class="stat">
+      <div class="stat-v"><span data-count="${it.value}" data-delay="${0.3 + i * 0.12}" data-dur="1.1">0</span><span class="unit">${it.unit}</span></div>
+      <div class="stat-l">${it.label}</div>
+    </div>`).join('');
+  const html = wipe(T.dark) + `
+    <div class="stats-blob"></div>
+    <div class="eyebrow dark" style="position:absolute;left:120px;top:96px" data-anim="fade" data-delay="0.1"><i></i>${sc.eyebrow}</div>
+    <div class="stats-note" data-anim="fade" data-delay="0.2">${sc.note}</div>
+    <h2 class="stats-title" data-anim="up" data-delay="0.16">${sc.headline}</h2>
+    <div class="stats-line" data-anim="rule" data-delay="0.3" data-dur="0.9"></div>
+    <div class="stats-row">${items}</div>`;
+  return {
+    html,
+    update(lt, el) {
+      el.querySelectorAll('[data-count]').forEach(n => {
+        const target = +n.dataset.count;
+        const delay = +n.dataset.delay, dur = +n.dataset.dur;
+        const p = easeOutCubic(clamp((lt - delay) / dur, 0, 1));
+        n.textContent = Math.round(target * p);
+      });
+    }
+  };
+}
+
+function tplCta(sc) {
+  const html = wipe(T.accent) + `
+    <div class="cta-blob"></div>
+    <div class="cta-ring" style="left:-180px;bottom:-420px;width:820px;height:820px"></div>
+    <div class="cta-ring" style="right:-220px;top:-320px;width:640px;height:640px"></div>
+    <div class="cta-inner">
+      <div class="cta-logo" data-anim="scale" data-delay="0.06" data-dur="0.8"><span class="n">163</span><span class="b">${sc.brand}</span></div>
+      <h2 class="cta-title">${maskLine(sc.headline, 0.2)}</h2>
+      <div class="cta-sub" data-anim="up" data-delay="0.46">${sc.sub}</div>
+      <div class="cta-pill" data-anim="pop" data-delay="0.66" data-dur="0.75">${sc.url}</div>
+      <div class="cta-foot" data-anim="fade" data-delay="0.9">${sc.foot}</div>
+    </div>`;
+  return { html };
+}
+
+const TPL = {
+  title: tplTitle, statement: tplStatement, screenshot: tplScreenshot,
+  features: tplFeatures, stats: tplStats, cta: tplCta
+};
+
+function buildPoster() {
+  return `
+    <div class="scene" style="display:block;background:${T.accent};color:#fff">
+      <div class="p-ring"></div>
+      <div class="p-num">163</div>
+      <div class="p-left">
+        <div class="p-logo"><span class="n">163</span><span class="b">${B.scenes[5].brand}</span></div>
+        <div class="p-title">${B.scenes[0].headline.join('<br>')}</div>
+        <div class="p-sub">${B.scenes[0].sub}</div>
+        <div class="p-url">${B.scenes[0].url}</div>
+      </div>
+      <div class="p-card">
+        <div class="p-back"></div>
+        <div class="p-front">
+          <div class="p-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span></div>
+          <div class="p-shot"><img src="${B.scenes[2].shot}" alt=""></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+if (POSTER) {
+  stage.innerHTML = buildPoster();
+  window.__duration = 0;
+  window.__seek = () => {};
+  window.__ready = true;
+} else {
+  const scenes = [];
+  let acc = 0;
+  for (const s of B.scenes) {
+    scenes.push({ ...s, start: acc });
+    acc += s.duration;
+  }
+  const TOTAL = acc;
+
+  for (const sc of scenes) {
+    const built = (TPL[sc.template] || tplStatement)(sc);
+    const el = document.createElement('div');
+    el.className = 'scene';
+    el.style.background = sc.template === 'features' ? '#FFFFFF' : sc.template === 'screenshot' ? T.soft : sc.template === 'stats' ? T.dark : sc.template === 'statement' ? T.bg : T.accent;
+    el.innerHTML = built.html;
+    stage.appendChild(el);
+    sc.el = el;
+    sc.wipe = el.querySelector('.wipe');
+    sc.update = built.update || null;
+    sc.anims = [...el.querySelectorAll('[data-anim]')].map(n => ({
+      el: n,
+      kind: n.dataset.anim,
+      delay: +(n.dataset.delay || 0),
+      dur: +(n.dataset.dur || 0.62)
+    }));
+  }
+
+  window.__duration = TOTAL;
+  window.__seek = function (sec) {
+    sec = clamp(sec, 0, TOTAL - 0.0001);
+    let idx = scenes.findIndex(s => sec >= s.start && sec < s.start + s.duration);
+    if (idx < 0) idx = scenes.length - 1;
+    const sc = scenes[idx];
+    for (let i = 0; i < scenes.length; i++) {
+      scenes[i].el.style.display = i === idx ? 'block' : 'none';
+    }
+    const lt = sec - sc.start;
+
+    if (sc.wipe) {
+      const wp = clamp(lt / 0.55, 0, 1);
+      if (wp >= 1) {
+        sc.wipe.style.display = 'none';
+      } else {
+        const e = easeInOut(wp);
+        const dir = idx % 2 === 0 ? 'up' : 'left';
+        sc.wipe.style.transform = dir === 'up' ? 'translateY(' + (-e * 100) + '%)' : 'translateX(' + (-e * 100) + '%)';
+      }
+    }
+
+    for (const a of sc.anims) {
+      const p = clamp((lt - a.delay) / a.dur, 0, 1);
+      const e = easeOutExpo(p);
+      const st = a.el.style;
+      switch (a.kind) {
+        case 'up':
+          st.opacity = clamp(p * 2.4, 0, 1);
+          st.transform = 'translateY(' + ((1 - e) * 64).toFixed(2) + 'px)';
+          break;
+        case 'fade':
+          st.opacity = e;
+          break;
+        case 'mask':
+          st.transform = 'translateY(' + ((1 - e) * 112).toFixed(2) + '%)';
+          break;
+        case 'left':
+          st.opacity = clamp(p * 2.2, 0, 1);
+          st.transform = 'translateX(' + ((1 - e) * -80).toFixed(2) + 'px)';
+          break;
+        case 'scale':
+          st.opacity = clamp(p * 2.4, 0, 1);
+          st.transform = 'scale(' + (0.88 + 0.12 * e).toFixed(4) + ')';
+          break;
+        case 'pop': {
+          const eb = easeOutBack(p);
+          st.opacity = clamp(p * 3, 0, 1);
+          st.transform = 'scale(' + (0.78 + 0.22 * eb).toFixed(4) + ')';
+          break;
+        }
+        case 'rule':
+          st.transform = 'scaleX(' + e.toFixed(4) + ')';
+          break;
+      }
+    }
+    if (sc.update) sc.update(lt, sc.el);
+  };
+
+  window.__seek(0);
+  window.__ready = true;
+}
+</script>
+</body>
+</html>

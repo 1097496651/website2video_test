@@ -1,0 +1,141 @@
+{
+  "site": {
+    "name": "网易 163 免费邮箱",
+    "url": "https://mail.163.com/",
+    "language": "zh-CN"
+  },
+  "strategy": {
+    "positioning": "你的专业电子邮局",
+    "audience": "需要长期、稳定收发的个人与职场用户",
+    "keyMessage": "29 年只做一件事：让每一封邮件准时抵达",
+    "tone": "confident",
+    "talkingPoints": [
+      "注册用户超 10 亿，专业稳定安全",
+      "手机、Windows、Mac 多端协同",
+      "账号 / 扫码双登录，30 天免登录"
+    ]
+  },
+  "theme": {
+    "bg": "#FFF7F5",
+    "soft": "#F5F1EE",
+    "ink": "#16161A",
+    "muted": "#6F6F7A",
+    "accent": "#E8322E",
+    "accent2": "#1F6FF5",
+    "dark": "#17171B",
+    "music": "upbeat-120bpm"
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "template": "title",
+      "duration": 3,
+      "eyebrow": "网易免费邮 · 1997—2026",
+      "headline": [
+        "你的专业",
+        "电子邮局"
+      ],
+      "sub": "超过 10 亿人，把重要的事寄存在这里。",
+      "url": "mail.163.com"
+    },
+    {
+      "id": "statement",
+      "template": "statement",
+      "duration": 3.4,
+      "eyebrow": "二十九年，只做一件事",
+      "headline": [
+        "让每一封邮件，",
+        "都准时抵达。"
+      ],
+      "highlightLine": 1,
+      "sub": "从 1997 年到现在，网易邮箱只专注一件事：把邮件做稳、做快、做安全。",
+      "mark": "EST. 1997"
+    },
+    {
+      "id": "reveal",
+      "template": "screenshot",
+      "duration": 5.8,
+      "eyebrow": "mail.163.com",
+      "headline": "打开浏览器，就是你的邮箱",
+      "shot": "../out/site/hero.png",
+      "url": "mail.163.com",
+      "callouts": [
+        {
+          "title": "账号 / 扫码",
+          "text": "两种登录方式，30 天免登录",
+          "x": 1300,
+          "y": 424,
+          "delay": 1.9
+        },
+        {
+          "title": "AI 提效",
+          "text": "超级会员解锁四大权益",
+          "x": 196,
+          "y": 800,
+          "delay": 3
+        }
+      ]
+    },
+    {
+      "id": "features",
+      "template": "features",
+      "duration": 5,
+      "eyebrow": "为什么是 163",
+      "headline": "为高效而生的邮箱",
+      "items": [
+        {
+          "icon": "send",
+          "title": "超大附件",
+          "desc": "大文件也能轻松发出，不再被大小卡住。"
+        },
+        {
+          "icon": "devices",
+          "title": "多端协同",
+          "desc": "手机、Windows、Mac 同步处理，随时接着写。"
+        },
+        {
+          "icon": "shield",
+          "title": "专业稳定安全",
+          "desc": "二十九年邮件服务经验，10 亿用户共同选择。"
+        }
+      ],
+      "foot": "专业 · 稳定 · 安全"
+    },
+    {
+      "id": "proof",
+      "template": "stats",
+      "duration": 3.2,
+      "eyebrow": "数字里的 163",
+      "headline": "时间给出的答案",
+      "note": "1997 — 2026",
+      "items": [
+        {
+          "value": 10,
+          "unit": "亿+",
+          "label": "注册用户"
+        },
+        {
+          "value": 29,
+          "unit": "年",
+          "label": "持续运营 · 1997—2026"
+        },
+        {
+          "value": 3,
+          "unit": "端",
+          "label": "手机 · Windows · Mac"
+        }
+      ]
+    },
+    {
+      "id": "cta",
+      "template": "cta",
+      "duration": 3.6,
+      "brand": "网易免费邮",
+      "headline": "现在，注册你的 163 邮箱",
+      "sub": "免费使用 · 超过 10 亿人的共同选择",
+      "url": "mail.163.com",
+      "foot": "扫码或账号登录 · 30 天免登录"
+    }
+  ],
+  "caption": "网易 163 免费邮箱，你的专业电子邮局：注册用户超 10 亿，专业、稳定、安全。支持账号 / 扫码两种登录方式，30 天免登录，手机、Windows、Mac 多端协同。现在就去 mail.163.com 注册你的免费邮箱。"
+}

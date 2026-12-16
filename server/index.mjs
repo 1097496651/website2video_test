@@ -1,0 +1,171 @@
+import express from 'express';
+import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { chromium } from 'playwright';
+import ffmpegPath from 'ffmpeg-static';
+import { createJob, getJob, JOBS_DIR } from './jobs.mjs';
+import { enqueue, queueSize } from './pipeline/run.mjs';
+import { launchOptions } from './pipeline/scrape.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(HERE, '..', 'public');
+const PORT = process.env.PORT || 8080;
+const LOWMEM = process.env.LOWMEM === '1';
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '32kb' }));
+app.use(express.static(PUBLIC_DIR, { maxAge: '1h' }));
+
+const ALLOWED_FILES = new Set(['video.mp4', 'poster.png', 'caption.txt', 'brief.md', 'hero.jpg']);
+const ID_RE = /^[a-f0-9]{12}$/;
+
+function isPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const p = ip.split('.').map(Number);
+    if (p[0] === 10 || p[0] === 127 || p[0] === 0) return true;
+    if (p[0] === 169 && p[1] === 254) return true;
+    if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;
+    if (p[0] === 192 && p[1] === 168) return true;
+    if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return true;
+    return false;
+  }
+  const low = ip.toLowerCase();
+  if (low === '::1' || low === '::') return true;
+  if (low.startsWith('fc') || low.startsWith('fd') || low.startsWith('fe8') || low.startsWith('fe9') || low.startsWith('fea') || low.startsWith('feb')) return true;
+  const m = low.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (m) return isPrivateIp(m[1]);
+  return false;
+}
+
+async function normalizeAndCheck(input) {
+  let s = String(input || '').trim();
+  if (!s) throw new Error('Please enter a website URL.');
+  if (s.length > 500) throw new Error('URL is too long.');
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  let u;
+  try { u = new URL(s); } catch { throw new Error('That does not look like a valid URL.'); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('Only http/https URLs are supported.');
+  const host = u.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.localhost')) throw new Error('This host is not allowed.');
+  if (net.isIP(host)) {
+    if (isPrivateIp(host)) throw new Error('This host is not allowed.');
+  } else {
+    const addrs = await dns.lookup(host, { all: true }).catch(() => []);
+    if (!addrs.length) throw new Error('Could not resolve this host.');
+    if (addrs.some((a) => isPrivateIp(a.address))) throw new Error('This host is not allowed.');
+  }
+  u.hash = '';
+  return u.href;
+}
+
+// 简单限流：每 IP 每小时 40 次
+const hits = new Map();
+function rateLimited(ip) {
+  const now = Date.now();
+  const rec = hits.get(ip);
+  if (!rec || now > rec.reset) { hits.set(ip, { count: 1, reset: now + 3600_000 }); return false; }
+  rec.count++;
+  return rec.count > 40;
+}
+
+// 部署链路自检：一次 1080p Chromium 截图 + 一次 ffmpeg 1080p 编码
+app.get('/probe', async (_req, res) => {
+  const out = { lowmem: LOWMEM, rssBeforeMB: Math.round(process.memoryUsage().rss / 1048576) };
+  try {
+    const t0 = Date.now();
+    const browser = await chromium.launch(launchOptions());
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    await page.setContent('<body style="margin:0;background:#E8322E;color:#fff;font:800 160px sans-serif;display:flex;align-items:center;justify-content:center;width:1920px;height:1080px">probe</body>');
+    await page.screenshot({ path: path.join(os.tmpdir(), 'probe.jpg'), type: 'jpeg', quality: 85 });
+    await browser.close();
+    out.chromium = { ms: Date.now() - t0, ok: true };
+
+    const t1 = Date.now();
+    const ver = spawnSync(ffmpegPath, ['-version'], { encoding: 'utf8' });
+    const enc = spawnSync(ffmpegPath, [
+      '-y', '-hide_banner', '-loglevel', 'error',
+      '-f', 'lavfi', '-i', 'testsrc=size=1920x1080:rate=30', '-t', '2',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+      path.join(os.tmpdir(), 'probe.mp4'),
+    ], { encoding: 'utf8' });
+    out.ffmpeg = {
+      ok: enc.status === 0, ms: Date.now() - t1,
+      version: (ver.stdout || '').split('\n')[0],
+      err: enc.status === 0 ? undefined : (enc.stderr || '').slice(0, 200),
+    };
+    out.rssAfterMB = Math.round(process.memoryUsage().rss / 1048576);
+    out.totalMs = Date.now() - t0;
+    res.json(out);
+  } catch (e) {
+    res.status(500).json({ ...out, error: String(e && e.message || e) });
+  }
+});
+
+app.get('/healthz', (_req, res) => {
+  res.json({
+    ok: true, uptimeSec: Math.round(process.uptime()),
+    rssMB: Math.round(process.memoryUsage().rss / 1048576),
+    lowmem: LOWMEM, queue: queueSize(),
+    llm: !!process.env.OPENROUTER_API_KEY,
+  });
+});
+
+app.get('/api/config', (_req, res) => {
+  res.json({
+    llm: !!process.env.OPENROUTER_API_KEY,
+    model: process.env.LLM_MODEL || null,
+    lowmem: LOWMEM,
+    maxSeconds: 10 * 60,
+  });
+});
+
+app.post('/api/jobs', async (req, res) => {
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+  if (rateLimited(ip)) return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+  let url;
+  try {
+    url = await normalizeAndCheck(req.body && req.body.url);
+  } catch (e) {
+    return res.status(400).json({ error: String(e.message || e) });
+  }
+  const job = createJob(url);
+  enqueue(job.id);
+  res.json({ id: job.id });
+});
+
+app.get('/api/jobs/:id', (req, res) => {
+  const { id } = req.params;
+  if (!ID_RE.test(id)) return res.status(400).json({ error: 'Bad job id' });
+  const job = getJob(id);
+  if (!job) return res.status(404).json({ error: 'Job not found' });
+  const { id: jid, url, status, stage, progress, message, result, error, createdAt, updatedAt } = job;
+  res.json({ id: jid, url, status, stage, progress, message, result, error, createdAt, updatedAt });
+});
+
+app.get('/files/:id/:name', (req, res) => {
+  const { id, name } = req.params;
+  if (!ID_RE.test(id) || !ALLOWED_FILES.has(name)) return res.status(404).end();
+  const file = path.join(JOBS_DIR, id, name);
+  if (!fs.existsSync(file)) return res.status(404).end();
+  if (req.query.download === '1') {
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  }
+  res.sendFile(file);
+});
+
+app.get('/j/:id', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+  res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+app.listen(PORT, () => {
+  console.log(`website2video listening on ${PORT} (lowmem=${LOWMEM}, llm=${!!process.env.OPENROUTER_API_KEY})`);
+});
