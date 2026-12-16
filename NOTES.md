@@ -24,12 +24,12 @@
 
 调研后的取舍：
 
-| 方案 | 结论 |
-|---|---|
-| Zeabur | 2026-12-31 停服，排除 |
-| Hugging Face Spaces（Docker） | 需要 PRO（$9/月），排除 |
-| Oracle Cloud ARM Always Free | 免费额度足（2 OCPU / 12GB），但开通与网络配置耗时，作为备用 |
-| **Railway Free** | $0、无需绑卡、GitHub 直连、自动识别 Dockerfile、$5/月额度；代价是 0.5GB 内存 / 1 vCPU、空闲 5–10 分钟休眠 |
+| 方案                           | 结论                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| Zeabur                       | 2026-12-31 停服，排除                                                            |
+| Hugging Face Spaces（Docker）  | 需要 PRO（$9/月），排除                                                             |
+| Oracle Cloud ARM Always Free | 免费额度足（2 OCPU / 12GB），但开通与网络配置耗时，作为备用                                        |
+| **Railway Free**             | $0、无需绑卡、GitHub 直连、自动识别 Dockerfile、$5/月额度；代价是 0.5GB 内存 / 1 vCPU、空闲 5–10 分钟休眠 |
 
 选 Railway Free 的代价很明确：**512MB 内存非常紧**。所以部署不是“写完代码丢上去”，而是先验证运行时能不能活下来：
 
@@ -72,20 +72,16 @@
 
 ## 4. 根据检查结果做的修改
 
-| 发现的问题 | 修改 |
-|---|---|
-| 音乐只有 24 秒，`-shortest` 把 26.6 秒视频截成 24 秒，CTA 镜头被砍 | 分镜总时长对齐 24.0 秒，编码改为 `-stream_loop -1` + `-t` |
-| `screenshot` 场景缩放中心偏右，裁掉站点 logo、底部按钮切半 | `transform-origin` 改为 `0 0`，缩放 1.0→1.06，浏览器框加高到 772，调整标注气泡位置 |
-| 海报 860×740 `cover` 裁掉右侧登录框 | 海报改为 940×586（约 16:10）+ `object-position: center top` |
-| 特性卡留白过多 | 卡片高度从 520 调整为 440/460 |
-| ffmpeg 默认线程峰值 956MB，512MB 容器必挂 | 限线程 + loudnorm 拆两段式编码，峰值降到约 392MB；Chromium `--single-process`；新增 `LOWMEM=1` 模式 |
-| 本地起服务报 `Executable doesn't exist`（未装 Playwright 浏览器） | 新增 `launchBrowser()`：优先自带 Chromium，缺失时自动回退系统 Chrome → Edge |
-| 界面为英文 | 全部界面与后端提示改为中文，补充调性/模板名映射 |
-| 模型供应商可替换性 | `callLLM` 支持 `LLM_BASE_URL`（OpenAI 兼容网关），`.env` 自动加载，新增 `.env.example` |
-| 部署前无法确认容器能否跑 | 新增 `/probe` 环境探针与 `probe/server.mjs`，先验证再上业务 |
+| 发现的问题                                                | 修改                                                                             |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 音乐只有 24 秒，`-shortest` 把 26.6 秒视频截成 24 秒，CTA 镜头被砍     | 分镜总时长对齐 24.0 秒，编码改为 `-stream_loop -1` + `-t`                                   |
+| `screenshot` 场景缩放中心偏右，裁掉站点 logo、底部按钮切半               | `transform-origin` 改为 `0 0`，缩放 1.0→1.06，浏览器框加高到 772，调整标注气泡位置                   |
+| 海报 860×740 `cover` 裁掉右侧登录框                           | 海报改为 940×586（约 16:10）+ `object-position: center top`                           |
+| 特性卡留白过多                                              | 卡片高度从 520 调整为 440/460                                                          |
+| ffmpeg 默认线程峰值 956MB，512MB 容器必挂                       | 限线程 + loudnorm 拆两段式编码，峰值降到约 392MB；Chromium `--single-process`；新增 `LOWMEM=1` 模式 |
+| 本地起服务报 `Executable doesn't exist`（未装 Playwright 浏览器） | 新增 `launchBrowser()`：优先自带 Chromium，缺失时自动回退系统 Chrome → Edge                     |
+| 界面为英文                                                | 全部界面与后端提示改为中文，补充调性/模板名映射                                                       |
+| 模型供应商可替换性                                            | `callLLM` 支持 `LLM_BASE_URL`（OpenAI 兼容网关），`.env` 自动加载，新增 `.env.example`         |
+| 部署前无法确认容器能否跑                                         | 新增 `/probe` 环境探针与 `probe/server.mjs`，先验证再上业务                                   |
 
 ---
-
-## 5. 总耗时
-
-约 **3.5 小时**（10:08 – 13:32，含方案讨论、demo 成片与迭代、部署平台调研、内存实测与适配、本地全流程联调与修复）。其中纯编码与调试约 1.5 小时，方案与平台调研、成片检查与返工占其余时间。
