@@ -7,6 +7,39 @@ export const JOBS_DIR = path.join(DATA_DIR, 'jobs');
 fs.mkdirSync(JOBS_DIR, { recursive: true });
 
 const mem = new Map();
+const MAX_JOBS = Number(process.env.MAX_JOBS || 24);
+
+function removeDir(dir) {
+  try {
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      try {
+        if (fs.statSync(p).isDirectory()) removeDir(p);
+        else fs.unlinkSync(p);
+      } catch { /* ignore */ }
+    }
+    try { fs.rmdirSync(dir); } catch { /* ignore */ }
+  } catch { /* ignore */ }
+}
+
+// 只保留最近 MAX_JOBS 个任务目录，避免磁盘无限增长（正在执行的任务不会被删）
+export function pruneOldJobs() {
+  try {
+    const dirs = fs.readdirSync(JOBS_DIR)
+      .map((name) => {
+        const p = path.join(JOBS_DIR, name);
+        try { return { name, p, mtime: fs.statSync(p).mtimeMs }; } catch { return null; }
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.mtime - a.mtime);
+    for (const d of dirs.slice(MAX_JOBS)) {
+      const j = mem.get(d.name);
+      if (j && j.status === 'running') continue;
+      removeDir(d.p);
+      mem.delete(d.name);
+    }
+  } catch { /* ignore */ }
+}
 
 export function createJob(url) {
   const id = crypto.randomBytes(6).toString('hex');
@@ -17,6 +50,7 @@ export function createJob(url) {
   };
   mem.set(id, job);
   save(job);
+  pruneOldJobs();
   return job;
 }
 

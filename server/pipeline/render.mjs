@@ -108,6 +108,9 @@ export async function renderVideo({ brief, jobDir, outDir, onProgress = () => {}
         if (attempt === 1) throw e;
       }
     }
+  } catch (e) {
+    cleanupDir(framesDir);
+    throw e;
   } finally {
     await closeBrowser();
   }

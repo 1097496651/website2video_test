@@ -110,12 +110,32 @@ app.get('/probe', async (_req, res) => {
   }
 });
 
+// 磁盘与任务目录概况：用于观察是否有帧文件残留、磁盘是否够用
+function storageStats() {
+  const out = { jobs: 0, leftoverFrames: 0, diskFreeMB: null, diskTotalMB: null };
+  try {
+    for (const name of fs.readdirSync(JOBS_DIR)) {
+      const p = path.join(JOBS_DIR, name);
+      try { if (!fs.statSync(p).isDirectory()) continue; } catch { continue; }
+      out.jobs++;
+      if (fs.existsSync(path.join(p, '.frames'))) out.leftoverFrames++;
+    }
+  } catch { /* ignore */ }
+  try {
+    const s = fs.statfsSync(JOBS_DIR);
+    out.diskFreeMB = Math.round((s.bavail * s.bsize) / 1048576);
+    out.diskTotalMB = Math.round((s.blocks * s.bsize) / 1048576);
+  } catch { /* ignore */ }
+  return out;
+}
+
 app.get('/healthz', (_req, res) => {
   res.json({
     ok: true, uptimeSec: Math.round(process.uptime()),
     rssMB: Math.round(process.memoryUsage().rss / 1048576),
     lowmem: LOWMEM, queue: queueSize(),
     llm: !!process.env.OPENROUTER_API_KEY,
+    ...storageStats(),
   });
 });
 
